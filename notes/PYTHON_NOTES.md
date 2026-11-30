@@ -42,15 +42,15 @@ Write three conversions, using integer operations on bit patterns only. `float â
 
 > **Q1.1** Where do the 16 BF16 bits sit inside the 32 FP32 bits? Why is converting BF16 to FP32 always exact? Which exponent value marks a subnormal?
 >
-> *Your answer:*
+> *Your answer:* They sit on the far left side of the register. bits 31:16.
 
 > **Q1.2** Why can plain truncation turn a NaN into an Inf? Which NaN payloads does that happen for?
 >
-> *Your answer:*
+> *Your answer:* Because infinity is an all 1s exp and an all 0s mantissa. NaN is all 1s exp and anything but all 0s in mantissa. If the first bits of the mantissa are 0 and there are 1s in the lower part getting truncated than NaN will turn into infinity.
 
 > **Q1.3** Rounding to nearest-even is "add something, then truncate". What is the something? Why does a carry out of the mantissa into the exponent give the correct result with no special case? What happens to `0x7F7FFFFF`?
 >
-> *Your answer:*
+> *Your answer:* Because an overflow from the mantissa means it needs be normalized by a power of 2 and overflowing into the exponent does the same thing
 
 Checkpoint: `python3 model/check_trn1_golden.py 1` reports 5 PASS.
 
