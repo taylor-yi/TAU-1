@@ -34,7 +34,10 @@ module fp32_add (
     logic [26:0] norm;
     logic [4:0]  lz;
     logic signed [9:0] exp;
-    logic        sticky;
+    logic sticky; // GRS bits
+    logic lsb, round_up;
+    logic [24:0] mant_r;
+    logic signed [9:0] exp_r
 
     always_comb begin
         if ({ea, fa} >= {eb, fb}) begin
@@ -71,6 +74,22 @@ module fp32_add (
             exp  = $signed({2'b00, el}) - $signed({5'd0, lz});
         end
 
+        lsb = norm[3];
+        guard = norm[2];
+        round = norm[1];
+        sticky = norm[0];
+
+        round_up = guard & (round | sticky | lsb);
+
+        mant_r = {1'b0, norm{26:3} + 25'(round_up)};
+
+        if(mant_r[24]) begin
+            exp_r = exp + 10'sd1;
+            mant_r = 25'd0 | (25'd1 << 23); // shift the exponent if there will be overflow
+        end else begin
+            exp_r = exp;
+        end
+
         if (a_nan || b_nan || (a_inf && b_inf && sa != sb))
             result = 32'h7FC0_0000;
         else if (a_inf)
@@ -85,9 +104,9 @@ module fp32_add (
             result = a;
         else if (norm == 0 || exp <= 0)
             result = 32'd0;
-        else if (exp >= 255)
+        else if (exp_r >= 255)
             result = {sl, 8'hFF, 23'd0};
         else
-            result = {sl, exp[7:0], norm[25:3]};
+            result = {sl, exp_r[7:0], mant_r[22:0]};
     end
 endmodule
