@@ -1,0 +1,67 @@
+`timescale 1ns/1ps
+module mini_tpu_top import sa_pkg::*; (
+    input  logic                 clk,
+    input  logic                 rst,
+    input  logic                 start,
+    input  logic [N*16-1:0]      a_flat,
+    input  logic [N*16-1:0]      b_flat,
+    output logic [N*32-1:0]      out_row,
+    output logic                 out_valid,
+    output logic [$clog2(N)-1:0] out_row_idx,
+    output logic                 busy,
+    output logic                 done
+);
+    logic load_en, array_en, array_clear, drain_en;
+    logic [N*16-1:0] a_skewed, b_skewed;
+    logic [N*32-1:0] result_raw;
+
+    logic [N-1:0] rst_row;
+    logic rst_core;
+
+    genvar r;
+    generate
+        for (r = 0; r < N; r++) begin
+            reset_sync u_rst (.clk(clk), .rst_in(rst), .rst_out(rst_row[r]));
+        end
+    endgenerate
+
+    reset_sync u_rst_core (.clk(clk), .rst_in(rst), .rst_out(rst_core));
+
+    controller u_ctrl (
+        .clk         (clk),
+        .rst         (rst_core),
+        .start       (start),
+        .load_en     (load_en),
+        .array_en    (array_en),
+        .array_clear (array_clear),
+        .drain_en    (drain_en),
+        .done        (done),
+        .busy        (busy)
+    );
+
+    mem_interface u_mem (
+        .clk         (clk),
+        .rst         (rst_core),
+        .load_en     (load_en),
+        .drain_en    (drain_en),
+        .a_flat      (a_flat),
+        .b_flat      (b_flat),
+        .a_skewed    (a_skewed),
+        .b_skewed    (b_skewed),
+        .result_in   (result_raw),
+        .out_row     (out_row),
+        .out_valid   (out_valid),
+        .out_row_idx (out_row_idx)
+    );
+
+    systolic_array u_array (
+        .clk        (clk),
+        .rst        (rst_row),
+        .en         (array_en),
+        .clear      (array_clear),
+        .drain_en   (drain_en),
+        .a_in       (a_skewed),
+        .b_in       (b_skewed),
+        .result_out (result_raw)
+    );
+endmodule
