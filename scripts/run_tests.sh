@@ -5,8 +5,8 @@
 #   ./run_tests.sh top          tiled-accumulation top-level test only
 #   SA_K=8 ./run_tests.sh top   different chunk depth (RTL rebuilt with -DSA_K)
 set -euo pipefail
-# cd "$(dirname "$0")"
-cd ../tb
+
+cd "$(dirname "$0")/../tb"   # works from any directory
 SA_K=${SA_K:-16}
 PY=${PY:-python}
 RTL=../rtl
