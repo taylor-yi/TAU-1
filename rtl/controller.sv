@@ -27,7 +27,7 @@ module controller import sa_pkg::*; (
     logic [4:0] chunks;
     
     assign busy = (state != IDLE);
-    assign in_ready = (state == LOAD && cycle_cnt < k);
+    assign in_ready = (state == LOAD && cycle_cnt < K);
 
     always_ff @(posedge clk or negedge rst) begin
         if (!rst)
