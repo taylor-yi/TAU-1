@@ -108,6 +108,16 @@ def _():
     assert np.array_equal(got.view(np.uint32), gemm_oracle(L, R).view(np.uint32))
 
 
+@check(2, "accumulator rounds to nearest even (matches RTL fp32_add)")
+def _():
+    from golden_bitexact import mac
+    # 0x3980 * 0x3980 = 2^-24, exactly half an ULP of 1.0: a tie.
+    assert mac(0x3980, 0x3980, 0x3F800000) == 0x3F800000, "tie with even LSB should round down"
+    assert mac(0x3980, 0x3980, 0x3F800001) == 0x3F800002, "tie with odd LSB should round up (RTZ gives 0x3F800001)"
+    # (2 - 2^-23) + 2^-23 is a tie on an odd LSB: rounds up and carries out of the mantissa -> 2.0
+    assert mac(0x3400, 0x3F80, 0x3FFFFFFF) == 0x40000000, "carry-out of rounding should give 2.0"
+
+
 @check(2, "gemm bit-exact, ragged shapes and K > 16")
 def _():
     rng = np.random.default_rng(2)

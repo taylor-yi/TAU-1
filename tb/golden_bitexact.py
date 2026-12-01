@@ -3,8 +3,8 @@
 Numeric behavior (matches the RTL):
   - BF16 inputs, subnormals treated as zero
   - exact BF16 x BF16 product in FP32
-  - FP32 accumulation in order k = 0..K-1, round toward zero, flush to zero,
-    overflow -> Inf
+  - FP32 accumulation in order k = 0..K-1, round to nearest, ties to even
+    (RNE), flush to zero, overflow -> Inf
   - products with an exact-zero operand are skipped (accumulator holds)
   - v2 (matmul): final FP32 -> BF16 by truncation, square N x N inputs
   - v3 (matmul_fp32): FP32 output, A is N x K and B is K x N
@@ -37,7 +37,12 @@ def f32_value(x):
 
 
 def to_f32(v):
-    """Fraction or Inf/NaN float -> FP32 bits, round toward zero, flush to zero."""
+    """Fraction or Inf/NaN float -> FP32 bits, round to nearest even, flush to zero.
+
+    Rounds the exact value once to 24 significant bits (ties go to the even
+    mantissa), then applies the range limits: below 2^-126 flushes to +0,
+    2^128 or more (including a round-up that carries past the max) -> Inf.
+    """
     if isinstance(v, float):
         if v != v:
             return NAN32
@@ -51,12 +56,19 @@ def to_f32(v):
         e -= 1
     if Fraction(2) ** (e + 1) <= v:
         e += 1
+    q = v / Fraction(2) ** e * 2 ** 23          # 1.xxx scaled to [2^23, 2^24)
+    m = q.numerator // q.denominator            # the 24 bits we keep
+    rem = q - m                                 # everything below the LSB
+    if rem > Fraction(1, 2) or (rem == Fraction(1, 2) and m & 1):
+        m += 1
+    if m == 2 ** 24:                            # round-up carried out: 1.111..1 -> 10.000..0
+        m >>= 1
+        e += 1
     if e > 127:
         return sign | 0x7F800000
     if e < -126:
         return 0
-    m = int((v / Fraction(2) ** e - 1) * 2 ** 23)
-    return sign | ((e + 127) << 23) | m
+    return sign | ((e + 127) << 23) | (m - 2 ** 23)
 
 
 def special_mul(a, b):
