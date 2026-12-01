@@ -5,7 +5,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from golden_bitexact import mac  # noqa: E402
+from tb.golden_bitexact import mac  # noqa: E402
 
 ARRAY_N = 4
 K_CHUNK = 16
@@ -65,7 +65,6 @@ class Stats:
 
 
 STATS = Stats()
-
 
 def pass_cycles(k):
     n = ARRAY_N
