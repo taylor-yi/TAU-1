@@ -18,7 +18,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import trn1_golden as g
-from golden_bitexact import dot_fp32
+from golden_bitexact import mac  # noqa: E402
 
 RESULTS = []
 
