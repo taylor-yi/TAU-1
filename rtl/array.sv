@@ -1,13 +1,13 @@
 `timescale 1ns/1ps
-module systolic_array import sa_pkg::*; (
-    input  logic                clk,
-    input  logic [N - 1:0]      rst,
-    input  logic                en,
-    input  logic                clear,
-    input  logic                drain_en,
-    input  logic [N*16-1:0]     a_in,
-    input  logic [N*16-1:0]     b_in,
-    output logic [N*32-1:0]     result_out
+module array import sa_pkg::*; (
+    input  logic clk,
+    input  logic [N - 1:0] rst,
+    input  logic en,
+    input  logic clear,
+    input  logic drain_en,
+    input  logic [N*16-1:0] a_in,
+    input  logic [N*16-1:0] b_in,
+    output logic [N*32-1:0] result_out
 );
     // Every PE's forwarded A, forwarded B, and result, packed flat.
     // PE[r][c] owns slice 16*(r*N + c).

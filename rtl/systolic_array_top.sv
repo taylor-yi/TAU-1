@@ -1,15 +1,17 @@
 `timescale 1ns/1ps
-module mini_tpu_top import sa_pkg::*; (
-    input  logic                 clk,
-    input  logic                 rst,
-    input  logic                 start,
-    input  logic [N*16-1:0]      a_flat,
-    input  logic [N*16-1:0]      b_flat,
-    output logic [N*32-1:0]      out_row,
-    output logic                 out_valid,
+module systolic_array_top import sa_pkg::*; (
+    input logic clk,
+    input logic rst,
+    input logic start,
+    input logic [3:0] num_tiles, // 0 is off, accumulate like normal, 1 is tile mode until end signal received.
+    input logic end,
+    input logic [N*16-1:0] a_flat,
+    input logic [N*16-1:0] b_flat,
+    output logic [N*32-1:0] out_row,
+    output logic out_valid,
     output logic [$clog2(N)-1:0] out_row_idx,
-    output logic                 busy,
-    output logic                 done
+    output logic busy,
+    output logic done
 );
     logic load_en, array_en, array_clear, drain_en;
     logic [N*16-1:0] a_skewed, b_skewed;
@@ -31,6 +33,7 @@ module mini_tpu_top import sa_pkg::*; (
         .clk         (clk),
         .rst         (rst_core),
         .start       (start),
+        .tile_mode   (num_tiles),
         .load_en     (load_en),
         .array_en    (array_en),
         .array_clear (array_clear),
@@ -54,7 +57,7 @@ module mini_tpu_top import sa_pkg::*; (
         .out_row_idx (out_row_idx)
     );
 
-    systolic_array u_array (
+    array u_array (
         .clk        (clk),
         .rst        (rst_row),
         .en         (array_en),

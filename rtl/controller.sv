@@ -7,6 +7,7 @@ module controller import sa_pkg::*; (
     input  logic clk,
     input  logic rst,
     input  logic start,
+    input  logic [3:0] tiles,
     output logic load_en,
     output logic array_en,
     output logic array_clear,
@@ -22,6 +23,7 @@ module controller import sa_pkg::*; (
     localparam CTR_WIDTH      = $clog2(LOAD_CYCLES + COMPUTE_CYCLES + 2);
 
     logic [CTR_WIDTH-1:0] cycle_cnt;
+    logic [4:0] chunks;
     
     assign busy = (state != IDLE);
 
@@ -50,12 +52,28 @@ module controller import sa_pkg::*; (
             done <= 1'b1;
     end
 
+    always_ff @(posedge clk or negedge rst) begin
+        if (!rst) begin
+            chunks = '0;
+        end else begin
+            if(state == COMPUTE && next_state == LOAD) begin
+                chunks <= chunks + 1;
+            end
+        end
+    end
+
     always_comb begin
         next_state = state;
         case (state)
             IDLE:    if (start) next_state = LOAD;
             LOAD:    if (cycle_cnt == CTR_WIDTH'(LOAD_CYCLES - 1)) next_state = COMPUTE;
-            COMPUTE: if (cycle_cnt == CTR_WIDTH'(COMPUTE_CYCLES - 1)) next_state = DRAIN;
+            COMPUTE: if (cycle_cnt == CTR_WIDTH'(COMPUTE_CYCLES - 1)) begin
+                if ($signed(chunks) < $signed(num_tiles)) begin
+                    next_state = LOAD;
+                end else begin
+                    next_state = DRAIN;
+                end
+            end
             DRAIN:   if (cycle_cnt == CTR_WIDTH'(N - 1)) next_state = IDLE;
         endcase
     end
