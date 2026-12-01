@@ -36,6 +36,7 @@ module fp32_add (
     logic signed [9:0] exp;
     logic sticky; // GRS bits
     logic lsb, round_up;
+    logic guard, round;
     logic [24:0] mant_r;
     logic signed [9:0] exp_r;
 
@@ -81,7 +82,7 @@ module fp32_add (
 
         round_up = guard & (round | sticky | lsb);
 
-        mant_r = {1'b0, norm[26:3] + 25'(round_up)};
+        mant_r = {1'b0, norm[26:3]} + 25'(round_up);
 
         if(mant_r[24]) begin
             exp_r = exp + 10'sd1;

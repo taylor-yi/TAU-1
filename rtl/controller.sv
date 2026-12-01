@@ -7,7 +7,7 @@ module controller import sa_pkg::*; (
     input  logic clk,
     input  logic rst,
     input  logic start,
-    input  logic [3:0] tiles,
+    input  logic [3:0] num_tiles,
     output logic load_en,
     output logic array_en,
     output logic array_clear,
@@ -54,7 +54,7 @@ module controller import sa_pkg::*; (
 
     always_ff @(posedge clk or negedge rst) begin
         if (!rst) begin
-            chunks = '0;
+            chunks <= '0;
         end else begin
             if(state == COMPUTE && next_state == LOAD) begin
                 chunks <= chunks + 1;
@@ -70,7 +70,7 @@ module controller import sa_pkg::*; (
             IDLE:    if (start) next_state = LOAD;
             LOAD:    if (cycle_cnt == CTR_WIDTH'(LOAD_CYCLES - 1)) next_state = COMPUTE;
             COMPUTE: if (cycle_cnt == CTR_WIDTH'(COMPUTE_CYCLES - 1)) begin
-                if (chunks < num_tiles) begin
+                if (chunks[3:0] < num_tiles) begin
                     next_state = LOAD;
                 end else begin
                     next_state = DRAIN;
