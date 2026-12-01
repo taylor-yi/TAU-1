@@ -11,6 +11,7 @@ module systolic_array_top import sa_pkg::*; (
     output logic out_valid,
     output logic [$clog2(N)-1:0] out_row_idx,
     output logic busy,
+    output logic in_ready, // signals that a new tile can come in
     output logic done
 );
     logic load_en, array_en, array_clear, drain_en;
@@ -39,6 +40,7 @@ module systolic_array_top import sa_pkg::*; (
         .array_clear (array_clear),
         .drain_en    (drain_en),
         .done        (done),
+        .in_ready    (in_ready),
         .busy        (busy)
     );
 

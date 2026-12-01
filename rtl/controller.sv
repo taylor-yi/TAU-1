@@ -13,6 +13,7 @@ module controller import sa_pkg::*; (
     output logic array_clear,
     output logic drain_en,
     output logic done,
+    output logic in_ready,
     output logic busy
 );
     typedef enum logic [1:0] {IDLE, LOAD, COMPUTE, DRAIN} state_t;
@@ -26,6 +27,7 @@ module controller import sa_pkg::*; (
     logic [4:0] chunks;
     
     assign busy = (state != IDLE);
+    assign in_ready = (state == LOAD && cycle_cnt < k);
 
     always_ff @(posedge clk or negedge rst) begin
         if (!rst)
