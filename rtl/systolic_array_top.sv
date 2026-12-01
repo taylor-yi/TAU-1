@@ -4,7 +4,7 @@ module systolic_array_top import sa_pkg::*; (
     input logic rst,
     input logic start,
     input logic [3:0] num_tiles, // 0 is off, accumulate like normal, 1 is tile mode until end signal received.
-    input logic end,
+    // input logic end_tile,
     input logic [N*16-1:0] a_flat,
     input logic [N*16-1:0] b_flat,
     output logic [N*32-1:0] out_row,
@@ -33,7 +33,7 @@ module systolic_array_top import sa_pkg::*; (
         .clk         (clk),
         .rst         (rst_core),
         .start       (start),
-        .tile_mode   (num_tiles),
+        .num_tiles   (num_tiles),
         .load_en     (load_en),
         .array_en    (array_en),
         .array_clear (array_clear),

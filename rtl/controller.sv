@@ -58,6 +58,8 @@ module controller import sa_pkg::*; (
         end else begin
             if(state == COMPUTE && next_state == LOAD) begin
                 chunks <= chunks + 1;
+            end else if (state == IDLE) begin
+                chunks <= '0;
             end
         end
     end
@@ -68,7 +70,7 @@ module controller import sa_pkg::*; (
             IDLE:    if (start) next_state = LOAD;
             LOAD:    if (cycle_cnt == CTR_WIDTH'(LOAD_CYCLES - 1)) next_state = COMPUTE;
             COMPUTE: if (cycle_cnt == CTR_WIDTH'(COMPUTE_CYCLES - 1)) begin
-                if ($signed(chunks) < $signed(num_tiles)) begin
+                if (chunks < num_tiles) begin
                     next_state = LOAD;
                 end else begin
                     next_state = DRAIN;
