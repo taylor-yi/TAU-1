@@ -3,7 +3,7 @@ module systolic_array_top
 import sa_pkg::*;
 import gemm_pkg::*; (
     input logic clk,
-    input logic rst,
+    input logic rst_n,
     input logic start,
     input logic [CHUNK_W - 1:0] num_tiles, // 0 is off, accumulate like normal, 1 is tile mode until end signal received.
     // input logic end_tile,
@@ -26,15 +26,15 @@ import gemm_pkg::*; (
     genvar r;
     generate
         for (r = 0; r < N; r++) begin
-            reset_sync u_rst (.clk(clk), .rst_in(rst), .rst_out(rst_row[r]));
+            reset_sync u_rst (.clk(clk), .rst_in(rst_n), .rst_out(rst_row[r]));
         end
     endgenerate
 
-    reset_sync u_rst_core (.clk(clk), .rst_in(rst), .rst_out(rst_core));
+    reset_sync u_rst_core (.clk(clk), .rst_in(rst_n), .rst_out(rst_core));
 
     controller u_ctrl (
         .clk         (clk),
-        .rst         (rst_core),
+        .rst_n       (rst_core),
         .start       (start),
         .num_tiles   (num_tiles),
         .load_en     (load_en),
@@ -48,7 +48,7 @@ import gemm_pkg::*; (
 
     mem_interface u_mem (
         .clk         (clk),
-        .rst         (rst_core),
+        .rst_n       (rst_core),
         .load_en     (load_en),
         .drain_en    (drain_en),
         .a_flat      (a_flat),
@@ -63,7 +63,7 @@ import gemm_pkg::*; (
 
     array u_array (
         .clk        (clk),
-        .rst        (rst_row),
+        .rst_n      (rst_row),
         .en         (array_en),
         .clear      (array_clear),
         .drain_en   (drain_en),

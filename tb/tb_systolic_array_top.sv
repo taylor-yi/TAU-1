@@ -16,7 +16,7 @@ module tb_systolic_array_top import sa_pkg::*; ;
     localparam int MAX_K     = K * MAX_TILES;
     localparam int PASS_CYC  = K + 2 * N;
 
-    logic clk = 1'b0, rst = 1'b0, start = 1'b0;
+    logic clk = 1'b0, rst_n = 1'b0, start = 1'b0;
     logic [3:0] num_tiles = '0;
     logic [N*16-1:0] a_flat = '0, b_flat = '0;
     logic [N*32-1:0] out_row;
@@ -24,7 +24,7 @@ module tb_systolic_array_top import sa_pkg::*; ;
     logic [$clog2(N)-1:0] out_row_idx;
 
     systolic_array_top dut (
-        .clk(clk), .rst(rst), .start(start), .num_tiles(num_tiles),
+        .clk(clk), .rst_n(rst_n), .start(start), .num_tiles(num_tiles),
         .a_flat(a_flat), .b_flat(b_flat),
         .out_row(out_row), .out_valid(out_valid), .out_row_idx(out_row_idx),
         .busy(busy), .done(done)
@@ -68,7 +68,7 @@ module tb_systolic_array_top import sa_pkg::*; ;
         end
 
         repeat (3) @(posedge clk);
-        rst = 1'b1;                        // active-low reset released
+        rst_n = 1'b1;                      // active-low reset released
         repeat (4) @(posedge clk);         // let the reset synchronizers settle
 
         job = 0;

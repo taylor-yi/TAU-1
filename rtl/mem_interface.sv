@@ -4,7 +4,7 @@
 // cycle during drain (bottom row first) and get shifted into result_matrix.
 module mem_interface import sa_pkg::*; (
     input logic clk,
-    input logic rst,
+    input logic rst_n,
     input logic load_en,
     input logic drain_en,
     input logic [N*16-1:0] a_flat,
@@ -24,8 +24,8 @@ module mem_interface import sa_pkg::*; (
             logic [15:0] sr_a [N-1:0];
             logic [15:0] sr_b [N-1:0];
 
-            always_ff @(posedge clk or negedge rst) begin
-                if (!rst) begin
+            always_ff @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
                     for (int d = 0; d < N; d++) begin
                         sr_a[d] <= 16'h0000;
                         sr_b[d] <= 16'h0000;
@@ -45,8 +45,8 @@ module mem_interface import sa_pkg::*; (
         end
     endgenerate
 
-    always_ff @(posedge clk or negedge rst) begin
-        if (!rst) begin
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
             out_valid   <= 1'b0;
             out_row     <= '0;
             out_row_idx <= '0;
@@ -60,8 +60,8 @@ module mem_interface import sa_pkg::*; (
 
     // logic [15:0] result_matrix [N-1:0][N-1:0];
 
-    // always_ff @(posedge clk or negedge rst) begin
-    //     if (!rst) begin
+    // always_ff @(posedge clk or negedge rst_n) begin
+    //     if (!rst_n) begin
     //         for (int r = 0; r < N; r++)
     //             for (int c = 0; c < N; c++)
     //                 result_matrix[r][c] <= 16'h0000;
@@ -85,8 +85,8 @@ module mem_interface import sa_pkg::*; (
     // // result_valid pulses for one cycle after drain_en falls
     // logic drain_q;
 
-    // always_ff @(posedge clk or negedge rst) begin
-    //     if (!rst) begin
+    // always_ff @(posedge clk or negedge rst_n) begin
+    //     if (!rst_n) begin
     //         drain_q <= 1'b0;
     //         result_valid <= 1'b0;
     //     end else begin

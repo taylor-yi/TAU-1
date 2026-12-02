@@ -1,7 +1,7 @@
 `timescale 1ns/1ps
 module array import sa_pkg::*; (
     input  logic clk,
-    input  logic [N - 1:0] rst,
+    input  logic [N - 1:0] rst_n,
     input  logic en,
     input  logic clear,
     input  logic drain_en,
@@ -19,7 +19,7 @@ module array import sa_pkg::*; (
         for (r = 0; r < N; r++) begin : row
             for (c = 0; c < N; c++) begin : col
                 logic loc_rst;
-                assign loc_rst = rst[r];
+                assign loc_rst = rst_n[r];
                 logic [15:0] a, b;
                 logic [31:0] above, res;
                 logic [15:0] a_q, b_q;
@@ -41,7 +41,7 @@ module array import sa_pkg::*; (
                 end
 
                 processing_element pe (
-                    .clk(clk), .rst(loc_rst), .en(en), .clear(clear),
+                    .clk(clk), .rst_n(loc_rst), .en(en), .clear(clear),
                     .drain_en(drain_en),
                     .a(a), .b(b),
                     .data_from_above(above),

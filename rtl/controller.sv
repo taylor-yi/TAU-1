@@ -5,7 +5,7 @@
 `timescale 1ns/1ps
 module controller import sa_pkg::*; (
     input  logic clk,
-    input  logic rst,
+    input  logic rst_n,
     input  logic start,
     input  logic [3:0] num_tiles,
     output logic load_en,
@@ -29,15 +29,15 @@ module controller import sa_pkg::*; (
     assign busy = (state != IDLE);
     assign in_ready = (state == LOAD && cycle_cnt < K);
 
-    always_ff @(posedge clk or negedge rst) begin
-        if (!rst)
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
             state <= IDLE;
         else
             state <= next_state;
     end
 
-    always_ff @(posedge clk or negedge rst) begin
-        if (!rst)
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
             cycle_cnt <= {CTR_WIDTH{1'b0}};
         else if (state != next_state)
             cycle_cnt <= {CTR_WIDTH{1'b0}};
@@ -45,8 +45,8 @@ module controller import sa_pkg::*; (
             cycle_cnt <= cycle_cnt + 1'b1;
     end
 
-    always_ff @(posedge clk or negedge rst) begin
-        if (!rst)
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
             done <= 1'b0;
         else if (start)
             done <= 1'b0;
@@ -54,8 +54,8 @@ module controller import sa_pkg::*; (
             done <= 1'b1;
     end
 
-    always_ff @(posedge clk or negedge rst) begin
-        if (!rst) begin
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
             chunks <= '0;
         end else begin
             if(state == COMPUTE && next_state == LOAD) begin
