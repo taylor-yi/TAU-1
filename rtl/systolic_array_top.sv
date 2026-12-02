@@ -1,9 +1,11 @@
 `timescale 1ns/1ps
-module systolic_array_top import sa_pkg::*; (
+module systolic_array_top 
+import sa_pkg::*;
+import gemm_pkg::*; (
     input logic clk,
     input logic rst,
     input logic start,
-    input logic [3:0] num_tiles, // 0 is off, accumulate like normal, 1 is tile mode until end signal received.
+    input logic [CHUNK_W - 1:0] num_tiles, // 0 is off, accumulate like normal, 1 is tile mode until end signal received.
     // input logic end_tile,
     input logic [N*16-1:0] a_flat,
     input logic [N*16-1:0] b_flat,
@@ -11,7 +13,7 @@ module systolic_array_top import sa_pkg::*; (
     output logic out_valid,
     output logic [$clog2(N)-1:0] out_row_idx,
     output logic busy,
-    output logic in_ready, // signals that a new tile can come in
+    output logic in_ready_next, // signals that a new tile can come in
     output logic done
 );
     logic load_en, array_en, array_clear, drain_en;
@@ -40,7 +42,7 @@ module systolic_array_top import sa_pkg::*; (
         .array_clear (array_clear),
         .drain_en    (drain_en),
         .done        (done),
-        .in_ready    (in_ready),
+        .in_ready_next(in_ready_next),
         .busy        (busy)
     );
 
