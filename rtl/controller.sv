@@ -3,17 +3,17 @@
 // values reach PE[N-1][N-1], DRAIN shifts the results out of the array.
 // Pipelined controller needs +1 cycle
 `timescale 1ns/1ps
-module controller import sa_pkg::*; (
+module controller import sa_pkg::*; import gemm_pkg::*; (
     input  logic clk,
     input  logic rst_n,
     input  logic start,
-    input  logic [3:0] num_tiles,
+    input  logic [CHUNK_W - 1:0] num_tiles,
     output logic load_en,
     output logic array_en,
     output logic array_clear,
     output logic drain_en,
     output logic done,
-    output logic in_ready,
+    output logic in_ready_next,
     output logic busy
 );
     typedef enum logic [1:0] {IDLE, LOAD, COMPUTE, DRAIN} state_t;
@@ -27,7 +27,7 @@ module controller import sa_pkg::*; (
     logic [4:0] chunks;
     
     assign busy = (state != IDLE);
-    assign in_ready = (state == LOAD && cycle_cnt < K);
+    assign in_ready_next = (state == LOAD && cycle_cnt < K);
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n)
