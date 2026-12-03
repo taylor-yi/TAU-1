@@ -196,8 +196,8 @@ import gemm_pkg::*; (
                 r_base_q <= cmd_r_base;
                 c_base_q <= cmd_c_base;
                 k_q <= cmd_k;
-                mb_q <= BLK_W'(cmd_m + 3) >> 2;
-                nb_q <= BLK_W'(cmd_n + 3) >> 2;
+                mb_q <= BLK_W'((cmd_m + 3) >> 2);
+                nb_q <= BLK_W'((cmd_n + 3) >> 2);
                 kn_q <= (cmd_k + 3) & ~3;
                 mn_q <= (cmd_m + 3) & ~3;
                 t_q <= CHUNK_W'((cmd_k-1) >> 4);
