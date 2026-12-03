@@ -88,13 +88,6 @@ import gemm_pkg::*; (
 
     state_t state, next_state;
 
-    assign sa_start = (state == S_START);
-
-    logic rd_fire;
-    assign rd_fire = (state == S_FEED) && sa_in_ready_next; //still reading essentially
-    
-    assign last_tile = (ti_blk == mb_q - 1) && (tj_blk == nb_q - 1);
-
     // Latched command and derived sizes (set in IDLE on accept)
     logic [ADDR_W - 1:0] l_base_q, r_base_q;
     logic [RS_ADDR_W - 1:0] c_base_q;
@@ -123,6 +116,12 @@ import gemm_pkg::*; (
     logic [ADDR_W - 1:0] n_base; // r_base + tj_blk*Kn, steps by Kn when tj_blk advances
     logic [RS_ADDR_W - 1:0] c_col_base; // c_base + tj_blk*Mn, steps by Mn when tj_blk advances
     logic [RS_ADDR_W - 1:0] c_row_off; // 4*ti_blk, steps by 4 when ti_blk advances
+
+    logic rd_fire;
+
+    assign sa_start = (state == S_START);
+    assign rd_fire = (state == S_FEED) && sa_in_ready_next; //still reading essentially
+    assign last_tile = (ti_blk == mb_q - 1) && (tj_blk == nb_q - 1);
 
     always_ff @(posedge clk or negedge rst_n) begin
         if(!rst_n) begin
@@ -157,7 +156,12 @@ import gemm_pkg::*; (
                 end
             end
             S_NEXT: begin
-                next_state = last_tile ? S_DONE : S_START; // if its the last tile move to done
+                // next_state = last_tile ? S_DONE : S_START; // if its the last tile move to done
+                if(last_tile) begin
+                    next_state = S_DONE;
+                end else begin
+                    next_state = S_START;
+                end
             end
             S_DONE: begin
                 next_state = S_IDLE;
@@ -196,7 +200,7 @@ import gemm_pkg::*; (
                 nb_q <= BLK_W'(cmd_n + 3) >> 2;
                 kn_q <= (cmd_k + 3) & ~3;
                 mn_q <= (cmd_m + 3) & ~3;
-                t_q <= CHUNK_W'(cmd_k-1) >> 4;
+                t_q <= CHUNK_W'((cmd_k-1) >> 4);
             end
         end
     end
@@ -319,6 +323,10 @@ import gemm_pkg::*; (
     logic done_lockout;
     always_ff @(posedge clk or negedge rst_n) begin
         if(!rst_n) begin
+            perf_cycles <= '0;
+            perf_tiles <= '0;
+            done_lockout = 1'b0;
+        end else if(cmd_go) begin
             perf_cycles <= '0;
             perf_tiles <= '0;
             done_lockout = 1'b0;
