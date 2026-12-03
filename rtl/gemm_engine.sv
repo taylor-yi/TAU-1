@@ -45,7 +45,7 @@ import gemm_pkg::*; (
     input logic [WORD_W - 1:0] opw_rdata, // valid the cycle after opw_en
 
     // Operand buffer, north read port (1-cycle latency)
-    output logic opn_en,
+    output logic opn_en, // redundant, could save a port here
     output logic [ADDR_W - 1:0] opn_addr,
     input logic [WORD_W - 1:0] opn_rdata,
 
@@ -88,10 +88,12 @@ import gemm_pkg::*; (
 
     state_t state, next_state;
 
-    assign cmd_ready = (state == S_IDLE);
     assign sa_start = (state == S_START);
+
     logic rd_fire;
     assign rd_fire = (state == S_FEED) && sa_in_ready_next; //still reading essentially
+    
+    assign last_tile = (ti_blk == mb_q - 1) && (tj_blk == nb_q - 1);
 
     // Latched command and derived sizes (set in IDLE on accept)
     logic [ADDR_W - 1:0] l_base_q, r_base_q;
@@ -124,11 +126,13 @@ import gemm_pkg::*; (
 
     always_ff @(posedge clk or negedge rst_n) begin
         if(!rst_n) begin
-            state <= IDLE;
+            state <= S_IDLE;
         end else begin
             state <= next_state;
         end
     end
+
+    
 
     // 2. Next-state logic
     always_comb begin
@@ -143,17 +147,17 @@ import gemm_pkg::*; (
                 next_state = S_FEED;
             end
             S_FEED: begin // Feed until we are about to be done feeding the current chunk
-                if(rd_fire && (step_cnt == CHUNK_LEN - 1) && (chunk_cnt == t_q)) begin
+                if(rd_fire && (step_cnt == STEP_W'(CHUNK_LEN - 1)) && (chunk_cnt == t_q)) begin
                     next_state = S_DRAIN;
                 end
             end
             S_DRAIN: begin
-                if((rows_written == N) && !sa_busy) begin
-                    next_state <= S_NEXT;
+                if((rows_written == ROW_W'(N)) && !sa_busy) begin
+                    next_state = S_NEXT;
                 end
             end
             S_NEXT: begin
-                next_state = last_tile ? S_DONE : S_START;
+                next_state = last_tile ? S_DONE : S_START; // if its the last tile move to done
             end
             S_DONE: begin
                 next_state = S_IDLE;
@@ -162,17 +166,15 @@ import gemm_pkg::*; (
                 next_state = S_IDLE; 
             end
         endcase
-        // Question for you: do you need FEED and DRAIN as separate states, or is one
-        // RUN state (like the spec) with the reads/writes gated by in_ready/out_valid simpler?
     end
 
-    // 3. Command check (combinational)
+    // cmd error checks
     always_comb begin
         cmd_bad = 1'b0;
-        cmd_bad = (cmd_k > MAX_K) || ~(|cmd_k) || ~(|cmd_m) || ~(|cmd_n);
+        cmd_bad = (cmd_k > DIM_W'(MAX_K)) || ~(|cmd_k) || ~(|cmd_m) || ~(|cmd_n);
     end
 
-    // 4. Latch command and derived sizes
+    // Latch command and derived sizes, metadata manager kind of
     always_ff @(posedge clk or negedge rst_n) begin
         if(!rst_n) begin
             l_base_q <= '0;
@@ -190,106 +192,144 @@ import gemm_pkg::*; (
                 r_base_q <= cmd_r_base;
                 c_base_q <= cmd_c_base;
                 k_q <= cmd_k;
-                mb_q <= (cmd_m + 3) >> 2;
-                nb_q <= (cmd_n + 3) >> 2;
+                mb_q <= BLK_W'(cmd_m + 3) >> 2;
+                nb_q <= BLK_W'(cmd_n + 3) >> 2;
                 kn_q <= (cmd_k + 3) & ~3;
                 mn_q <= (cmd_m + 3) & ~3;
-                t_q <= (cmd_k-1) >> 4;
+                t_q <= CHUNK_W'(cmd_k-1) >> 4;
             end
         end
-        // TODO: on cmd_valid && cmd_ready && !cmd_bad, latch l/r/c base and k, and compute
-        // mb_q = ceil(M/4) -> (cmd_m + 3) >> 2
-        // nb_q = ceil(N/4) -> (cmd_n + 3) >> 2
-        // kn_q = ceil(K/4) * 4 -> (cmd_k + 3) & ~3
-        // mn_q = mb_q * 4 -> just a shift
-        // t_q = ceil(K/16) - 1 -> (cmd_k - 1) >> 4
-        // Only shifts and adds: no real divider needed because N and 16 are powers of 2.
     end
 
-    // =====================================================================
-    // 5. Tile counters and running bases (advance in S_NEXT, clear on accept)
-    // =====================================================================
+    // Tile counters and running bases (advance in S_NEXT, clear on accept)
+    logic cmd_go;
+    assign cmd_go = cmd_valid && cmd_ready && !cmd_bad;
+
     always_ff @(posedge clk or negedge rst_n) begin
-        // TODO: on accept: ti_blk = tj_blk = 0, w_base = l_base, n_base = r_base,
-        // c_col_base = c_base, c_row_off = 0.
-        // TODO: in S_NEXT:
-        // tj_blk + 1, n_base + Kn, c_col_base + Mn
-        // if tj_blk wraps at Nb: tj_blk = 0, n_base = r_base_q, c_col_base = c_base_q,
-        // ti_blk + 1, w_base + Kn, c_row_off + 4
+        if (!rst_n) begin
+            ti_blk <= '0;
+            tj_blk <= '0;
+            w_base <= '0;
+            n_base <= '0;
+            c_col_base <= '0;
+            c_row_off <= '0;
+        end else if (cmd_go) begin // start of a new GEMM: point at tile (0,0)
+            ti_blk <= '0;
+            tj_blk <= '0;
+            w_base <= cmd_l_base;
+            n_base <= cmd_r_base;
+            c_col_base <= cmd_c_base;
+            c_row_off <= '0;
+        end else if (state == S_NEXT) begin
+            if (tj_blk == nb_q - 1) begin // end of a tile row: wrap
+                tj_blk <= '0;
+                n_base <= r_base_q;
+                c_col_base <= c_base_q;
+                ti_blk <= ti_blk + 1;
+                w_base <= w_base + kn_q;
+                c_row_off <= c_row_off + 4;
+            end else begin // next tile to the right
+                tj_blk <= tj_blk + 1;
+                n_base <= n_base + kn_q;
+                c_col_base <= c_col_base + mn_q;
+            end
+        end
     end
 
-    // TODO: last_tile = (ti_blk == mb_q - 1) && (tj_blk == nb_q - 1).
-
-    // =====================================================================
-    // 6. Chunk / step (kk) counters and kvalid
-    // =====================================================================
+    // Chunk / step (kk) counters and kvalid
     always_ff @(posedge clk or negedge rst_n) begin
-        // TODO: clear chunk_cnt / step_cnt in S_START (or on entry to it).
-        // Each cycle a read is issued (sa_in_ready_next high in START/FEED):
-        // step_cnt + 1; when step_cnt hits 15, step_cnt = 0 and chunk_cnt + 1.
-        // kvalid_q <= kvalid (the data for that read comes back next cycle).
-        // Note: in_ready_next is already 1 in the START cycle, so kk = 0 is read there.
+        if(!rst_n) begin
+            chunk_cnt <= '0;
+            step_cnt <= '0;
+            kvalid_q <= '0;
+        end else begin
+            if (cmd_go || state == S_NEXT) begin
+                chunk_cnt <= '0;
+                step_cnt <= '0;
+            end else if(rd_fire) begin
+                if (step_cnt == STEP_W'(CHUNK_LEN - 1)) begin
+                    step_cnt <= '0; 
+                    chunk_cnt <= chunk_cnt + 1;
+                end else begin
+                    step_cnt <= step_cnt + 1;
+                end
+            end
+            kvalid_q <= rd_fire && kvalid;
+        end
     end
 
-    // TODO: kk = {chunk_cnt, step_cnt} (16*p + k, free because 16 is a power of 2)
-    // TODO: kvalid = (kk < k_q) -> past K, skip the read and feed zero later.
+    assign kk = KK_W'({chunk_cnt, step_cnt}); // easy concat because step cnt is internal index just like a cache
+    assign kvalid = (kk < k_q);
 
-    // =====================================================================
-    // 7. Operand reads (combinational: address = running base + kk)
-    // =====================================================================
+    // Operand reads address generators
     always_comb begin
-        // TODO: opw_en = sa_in_ready_next && kvalid && (state is START or FEED)
-        // opw_addr = w_base + kk
-        // opn_en = same enable
-        // opn_addr = n_base + kk
+        opw_en = sa_in_ready_next && kvalid && (state == S_START || state == S_FEED);
+        opn_en = sa_in_ready_next && kvalid && (state == S_START || state == S_FEED);
+        opw_addr = w_base + kk;
+        opn_addr = n_base + kk;
     end
 
-    // =====================================================================
-    // 8. Array feed (combinational)
-    // =====================================================================
+    // Array feed, zeros when not feeding, or when padding is needed
     always_comb begin
-        // TODO: sa_start = (state == S_START)
-        // sa_num_tiles = t_q
-        // sa_a_flat = (sa_in_ready && kvalid_q) ? opw_rdata : '0
-        // sa_b_flat = (sa_in_ready && kvalid_q) ? opn_rdata : '0
-        // Zeros whenever not feeding: the skew registers shift every LOAD/COMPUTE cycle,
-        // so a stale word here is added into the next chunk.
+        sa_num_tiles = t_q;
+        sa_a_flat = (sa_in_ready && kvalid_q) ? opw_rdata : '0;
+        sa_b_flat = (sa_in_ready && kvalid_q) ? opn_rdata : '0;
     end
 
-    // =====================================================================
-    // 9. Drain writer: one result word per sa_out_valid
-    // =====================================================================
+    // Drain writer
     always_comb begin
-        // TODO: rs_we = sa_out_valid
-        // rs_waddr = c_col_base + c_row_off + sa_out_row_idx
-        // rs_wdata = sa_out_row
-        // Rows arrive bottom first (idx 3,2,1,0): use the index, don't assume order.
+        rs_we = sa_out_valid;
+        rs_waddr = c_col_base + c_row_off + RS_ADDR_W'(sa_out_row_idx);
+        rs_wdata = sa_out_row;
         // Decide: drive these combinationally from sa_out_* or register them (1 cycle later).
     end
 
+    // Rows written counter to keep track 
     always_ff @(posedge clk or negedge rst_n) begin
-        // TODO: rows_written: clear in S_START, +1 on every sa_out_valid.
+        if(!rst_n) begin
+            rows_written = '0;
+        end else if(state == S_START) begin
+            rows_written = '0;
+        end else begin
+            rows_written = rows_written + 1;
+        end
     end
 
-    // =====================================================================
-    // 10. Status outputs
-    // =====================================================================
+    // Status outputs
     always_comb begin
-        // TODO: cmd_ready = (state == S_IDLE)
-        // busy = (state != S_IDLE)
-        // done = (state == S_DONE)
+        cmd_ready = (state == S_IDLE);
+        busy = (state != S_IDLE);
+        done = (state == S_DONE);
     end
 
+    // Pulse high for one to indicate an error
     always_ff @(posedge clk or negedge rst_n) begin
-        // TODO: err: 1-cycle pulse when cmd_valid && cmd_ready && cmd_bad, else 0.
+        if (!rst_n) begin
+            err <= 1'b0;
+        end else begin
+            if(cmd_valid && cmd_ready && cmd_bad) begin
+                err <= 1'b1;
+            end else begin
+                err <= 1'b0;
+            end
+        end
     end
 
-    // =====================================================================
-    // 11. Perf counters
-    // =====================================================================
+    // Performance counter
+    logic done_lockout;
     always_ff @(posedge clk or negedge rst_n) begin
-        // TODO: on accept clear both. perf_cycles + 1 every cycle busy is high.
-        // perf_tiles + 1 in S_NEXT. Hold values after DONE for the testbench.
+        if(!rst_n) begin
+            perf_cycles <= '0;
+            perf_tiles <= '0;
+            done_lockout = 1'b0;
+        end else begin
+            if(busy && !done_lockout) begin
+                perf_cycles <= perf_cycles + 1;
+            end
+            if(state == S_NEXT && !done_lockout) begin
+                perf_tiles <= perf_tiles + 1;
+            end
+        end
     end
 
 endmodule
