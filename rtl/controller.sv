@@ -27,7 +27,7 @@ module controller import sa_pkg::*; import gemm_pkg::*; (
     logic [4:0] chunks;
     
     assign busy = (state != IDLE);
-    assign in_ready_next = (state == LOAD && cycle_cnt < K);
+    assign in_ready_next = (next_state == LOAD && cycle_cnt < K);
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n)

@@ -120,7 +120,7 @@ import gemm_pkg::*; (
     logic rd_fire;
 
     assign sa_start = (state == S_START);
-    assign rd_fire = (state == S_FEED) && sa_in_ready_next; //still reading essentially
+    assign rd_fire = ((state == S_FEED) || (state == S_START)) && sa_in_ready_next; //still reading essentially
     assign last_tile = (ti_blk == mb_q - 1) && (tj_blk == nb_q - 1);
 
     always_ff @(posedge clk or negedge rst_n) begin
