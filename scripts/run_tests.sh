@@ -40,7 +40,7 @@ if [[ $what == all || $what == gemm ]]; then
     GEMM_SRC="$RTL/sa_pkg.sv $RTL/gemm_pkg.sv $RTL/reset_sync.sv $RTL/bf16_mul.sv $RTL/fp32_add.sv \
         $RTL/mul_add_register.sv $RTL/processing_element.sv $RTL/array.sv \
         $RTL/mem_interface.sv $RTL/controller.sv $RTL/systolic_array_top.sv \
-        $RTL/tb_only_gemm_block_ram.sv $RTL/gemm_engine.sv tb_gemm_engine.sv"
+        $RTL/tb_only_gemm_block_ram.sv $RTL/gemm_engine.sv tb_only_gemm_block_ram.sv tb_gemm_engine.sv"
     [[ -f vectors/gemm/index.txt ]] || $PY gen_gemm_vectors.py
     if [[ $SIM == verilator ]]; then
         verilator --binary --timing -j 0 -Wno-fatal -Wno-lint -Wno-style -DSA_K=$SA_K -I$RTL \
