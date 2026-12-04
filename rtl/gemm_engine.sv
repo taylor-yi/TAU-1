@@ -1,22 +1,3 @@
-// GEMM engine (M3): runs one command C = op(L) x op(R) on systolic_array_top.
-//
-// SKELETON ONLY. Ports, state enum and register declarations are done;
-// every always block is a TODO for you to fill in. Source of truth is the
-// "M3 GEMM Engine Spec" doc (sections referenced as "spec §n").
-//
-// Operand layout (spec §4), one 64-bit word = N = 4 BF16 values:
-// west word at addr = L[i..i+3][kk] (rows i..i+3 of L at one k)
-// north word at addr = R[kk][j..j+3] (one k, cols j..j+3 of R)
-// Consecutive addresses step kk. Block stride is Kn = ceil(K/4)*4.
-// west addr = cmd_l_base + ti_blk * Kn + kk
-// north addr = cmd_r_base + tj_blk * Kn + kk
-// A transpose is just a second copy of the matrix at another base address,
-// so the engine never knows which mode it is in.
-// Result layout: one 128-bit word = one drained tile row (N x FP32)
-// rs addr = cmd_c_base + tj_blk * Mn + 4 * ti_blk + out_row_idx
-//
-// Tile order (spec §6): tj_blk is the inner loop, ti_blk the outer loop.
-// Build order: compile with sa_pkg.sv and gemm_pkg.sv listed first.
 `timescale 1ns/1ps
 module gemm_engine
 import sa_pkg::*;
